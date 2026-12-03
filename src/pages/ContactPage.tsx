@@ -27,28 +27,39 @@ export const ContactPage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !email.trim() || !message.trim()) {
-      showToast('Please fill out all required fields');
+    setSubmitError(null);
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim();
+    const cleanMsg = message.trim();
+
+    if (!cleanName || !cleanEmail || !cleanMsg) {
+      setSubmitError('Please fill out all required fields.');
+      return;
+    }
+    if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
+      setSubmitError('Please enter a valid email address.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       await submitContact({
-        fullName: fullName.trim(),
-        email: email.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
         phone: phone.trim() || 'Not provided',
         serviceRequired,
         projectBudget,
         projectDetails: projectDetails.trim() || serviceRequired,
-        message: message.trim(),
+        message: cleanMsg,
       });
       setIsSubmitted(true);
-      showToast('Inquiry sent successfully!');
+      showToast('Inquiry sent & saved to Firebase!');
     } catch {
+      setSubmitError('Unable to send inquiry right now. Please check your connection and try again.');
       showToast('Unable to send inquiry. Please check your details and try again.');
     } finally {
       setIsSubmitting(false);
@@ -311,6 +322,12 @@ export const ContactPage: React.FC = () => {
                       className="w-full px-4 py-2.5 rounded-xl bg-[#050811] border border-blue-900/50 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-all resize-none"
                     />
                   </div>
+
+                  {submitError && (
+                    <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-4 py-2.5">
+                      {submitError}
+                    </p>
+                  )}
 
                   <button
                     type="submit"

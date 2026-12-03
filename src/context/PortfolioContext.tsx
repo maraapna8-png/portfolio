@@ -92,6 +92,7 @@ interface PortfolioContextType {
   updateTimelineItem: (id: string, updated: Partial<TimelineItem>) => Promise<void>;
   deleteTimelineItem: (id: string) => Promise<void>;
   contactSubmissions: ContactSubmission[];
+  sessionInquiryCount: number;
   submitContact: (submission: Omit<ContactSubmission, 'id' | 'createdAt' | 'read'>) => Promise<void>;
   markContactRead: (id: string, read: boolean) => Promise<void>;
   deleteContactSubmission: (id: string) => Promise<void>;
@@ -304,18 +305,22 @@ const sanitizeTimelinePayload = (
   return payload;
 };
 
-const sanitizeContactPayload = (c: ContactSubmission): Record<string, unknown> => ({
-  id: sanitizeId(c.id, 'sub'),
-  fullName: clampNonEmpty(c.fullName, 150, 'Visitor'),
-  email: clampNonEmpty(c.email, 160, 'visitor@example.com'),
-  phone: clampStr(c.phone, 50, 'Not provided'),
-  serviceRequired: clampNonEmpty(c.serviceRequired, 150, 'Web Development'),
-  projectBudget: clampStr(c.projectBudget, 100, 'Custom'),
-  projectDetails: clampStr(c.projectDetails, 2000),
-  message: clampNonEmpty(c.message, 5000, 'Inquiry'),
-  createdAt: clampNonEmpty(c.createdAt, 64, new Date().toISOString()),
-  read: Boolean(c.read),
-});
+const sanitizeContactPayload = (c: ContactSubmission): Record<string, unknown> => {
+  const emailRaw = clampNonEmpty(c.email, 160, 'visitor@example.com');
+  const email = emailRaw.length >= 3 ? emailRaw : 'visitor@example.com';
+  return {
+    id: sanitizeId(c.id, 'sub'),
+    fullName: clampNonEmpty(c.fullName, 150, 'Visitor'),
+    email,
+    phone: clampStr(c.phone, 50, 'Not provided'),
+    serviceRequired: clampNonEmpty(c.serviceRequired, 150, 'Web Development'),
+    projectBudget: clampStr(c.projectBudget, 100, 'Custom'),
+    projectDetails: clampStr(c.projectDetails, 2000),
+    message: clampNonEmpty(c.message, 5000, 'Inquiry'),
+    createdAt: clampNonEmpty(c.createdAt, 64, new Date().toISOString()),
+    read: false,
+  };
+};
 
 // ============================================================================
 // LOCALSTORAGE READ HELPERS (Fallback + Local Persistence)
@@ -544,6 +549,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Optional Firebase Cloud Sync Auth State (Google Auth for Firestore write rules)
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [isFirebaseAuthReady, setIsFirebaseAuthReady] = useState<boolean>(false);
+  const [sessionInquiryCount, setSessionInquiryCount] = useState<number>(0);
   const isCloudAdminAuthorized = Boolean(
     authUser &&
       authUser.email?.toLowerCase() === ADMIN_EMAIL &&
@@ -798,9 +804,11 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
 
     const unsubContacts = onSnapshot(
-      query(collection(db, 'contactSubmissions'), orderBy('createdAt', 'desc')),
+      collection(db, 'contactSubmissions'),
       (snapshot) => {
-        const docs: ContactSubmission[] = snapshot.docs.map((d) => d.data() as ContactSubmission);
+        const docs: ContactSubmission[] = snapshot.docs
+          .map((d) => d.data() as ContactSubmission)
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         setContactSubmissions(docs);
       },
       (error) => {
@@ -1578,7 +1586,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   const submitContact = async (
     submission: Omit<ContactSubmission, 'id' | 'createdAt' | 'read'>
   ) => {
-    const id = `sub-${Date.now()}`;
+    const id = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const newSubmission: ContactSubmission = {
       ...submission,
       id,
@@ -1588,6 +1596,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     try {
       await setDoc(doc(db, 'contactSubmissions', id), sanitizeContactPayload(newSubmission));
+      setSessionInquiryCount((prev) => prev + 1);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `contactSubmissions/${id}`);
     }
@@ -1826,14 +1835,33 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         await signOut(auth);
         return {
           ok: false,
-          error: `Only the portfolio owner (${ADMIN_EMAIL}) can authorize Firestore cloud writes.`,
+          error: `Please sign in with the portfolio owner Google account (${ADMIN_EMAIL}) to load live inquiries and sync changes.`,
         };
       }
 
       migrationAttemptedRef.current = false;
-      showToast('Cloud Sync connected • Changes sync across Live & AI Studio');
+      showToast('Firebase connected • Live inquiries & cloud sync active');
       return { ok: true };
     } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/popup-blocked') {
+        return {
+          ok: false,
+          error: 'Google sign-in popup was blocked by your browser. Please allow popups for this site and try again.',
+        };
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return {
+          ok: false,
+          error: 'Google sign-in was cancelled before finishing. Please click Connect Firebase again.',
+        };
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return {
+          ok: false,
+          error: `This domain (${window.location.hostname}) is not authorized in Firebase Authentication settings yet.`,
+        };
+      }
       const msg = error instanceof Error ? error.message : 'Google Cloud Sync connection failed.';
       return { ok: false, error: msg };
     }
@@ -1955,6 +1983,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         updateTimelineItem,
         deleteTimelineItem,
         contactSubmissions,
+        sessionInquiryCount,
         submitContact,
         markContactRead,
         deleteContactSubmission,
