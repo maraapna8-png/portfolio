@@ -35,9 +35,18 @@ import {
   initialSkills,
   initialGalleryItems,
   initialTimeline,
-  initialContactSubmissions,
   initialSiteInfo,
 } from '../data/initialData';
+import {
+  derivePasscodeWrappingKey,
+  generateInquiryKeyPair,
+  wrapPrivateKey,
+  unwrapPrivateKey,
+  encryptVaultState,
+  decryptVaultState,
+  sealInquiryPayload,
+  unsealInquiryPayload,
+} from '../utils/inquiryCrypto';
 import {
   resolveGalleryMedia,
   extractGoogleDriveId,
@@ -526,7 +535,29 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [skills, setSkills] = useState<Skill[]>(readLocalSkills);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(readLocalGallery);
   const [timelineItems, setTimelineItems] = useState<TimelineItem[]>(readLocalTimeline);
-  const [contactSubmissions, setContactSubmissions] = useState<ContactSubmission[]>(initialContactSubmissions);
+  const [contactSubmissions, setContactSubmissions] = useState<ContactSubmission[]>([]);
+
+  // Encrypted inquiry vault & sealed inquiry state (in-memory only)
+  const [vaultSession, setVaultSession] = useState<{
+    verifierHash: string;
+    wrappingKey: CryptoKey;
+    privateKey: CryptoKey;
+  } | null>(null);
+  const [vaultReadIds, setVaultReadIds] = useState<Set<string>>(new Set());
+  const [vaultDeletedIds, setVaultDeletedIds] = useState<Set<string>>(new Set());
+  const [sealedDocs, setSealedDocs] = useState<
+    Array<{
+      id: string;
+      keyId: string;
+      wrappedKey: string;
+      iv: string;
+      ciphertext: string;
+      createdAt: string;
+    }>
+  >([]);
+  const [cloudContactSubmissions, setCloudContactSubmissions] = useState<ContactSubmission[]>([]);
+  const [pendingSessionSubmissions, setPendingSessionSubmissions] = useState<ContactSubmission[]>([]);
+  const decryptedCacheRef = useRef<Map<string, ContactSubmission>>(new Map());
 
   // Cloud tracking refs & state
   const [isCloudSeeded, setIsCloudSeeded] = useState<boolean>(false);
@@ -796,10 +827,79 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
     };
   }, []);
 
-  // 4. Admin-Only Contact Submissions Listener (Only when Firebase Cloud Admin is authorized)
+  // 4. Passcode-Verified Sealed Inquiries & Legacy Admin Contact Listeners
+  useEffect(() => {
+    if (!isAdminAuthenticated || !vaultSession) {
+      setSealedDocs([]);
+      return;
+    }
+
+    const unsubVault = onSnapshot(
+      doc(db, 'adminKeyVault', vaultSession.verifierHash),
+      async (snapshot) => {
+        if (!snapshot.exists()) return;
+        const data = snapshot.data() as {
+          encryptedState?: string;
+          stateIv?: string;
+        };
+        try {
+          const decoded = await decryptVaultState(
+            data.encryptedState || '',
+            data.stateIv || '',
+            vaultSession.wrappingKey
+          );
+          setVaultReadIds(new Set(decoded.readIds));
+          setVaultDeletedIds(new Set(decoded.deletedIds));
+        } catch {
+          // ignore transient decrypt issues
+        }
+      },
+      (error) => {
+        try {
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `adminKeyVault/${vaultSession.verifierHash}`
+          );
+        } catch (err) {
+          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
+    );
+
+    const unsubSealed = onSnapshot(
+      collection(db, 'sealedInquiries'),
+      (snapshot) => {
+        const docs = snapshot.docs.map((d) =>
+          d.data() as {
+            id: string;
+            keyId: string;
+            wrappedKey: string;
+            iv: string;
+            ciphertext: string;
+            createdAt: string;
+          }
+        );
+        setSealedDocs(docs);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.LIST, 'sealedInquiries');
+        } catch (err) {
+          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
+    );
+
+    return () => {
+      unsubVault();
+      unsubSealed();
+    };
+  }, [isAdminAuthenticated, vaultSession]);
+
   useEffect(() => {
     if (!isFirebaseAuthReady || !isCloudAdminAuthorized) {
-      setContactSubmissions([]);
+      setCloudContactSubmissions([]);
       return;
     }
 
@@ -809,7 +909,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         const docs: ContactSubmission[] = snapshot.docs
           .map((d) => d.data() as ContactSubmission)
           .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-        setContactSubmissions(docs);
+        setCloudContactSubmissions(docs);
       },
       (error) => {
         try {
@@ -822,6 +922,78 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
 
     return () => unsubContacts();
   }, [isFirebaseAuthReady, isCloudAdminAuthorized]);
+
+  // Decrypt & merge sealed inquiries + legacy/session inquiries when Admin is unlocked
+  useEffect(() => {
+    if (!isAdminAuthenticated) {
+      setContactSubmissions([]);
+      return;
+    }
+
+    let cancelled = false;
+    const resolveInquiries = async () => {
+      const mergedMap = new Map<string, ContactSubmission>();
+
+      if (vaultSession?.privateKey) {
+        for (const item of sealedDocs) {
+          if (vaultDeletedIds.has(item.id)) continue;
+          let decoded = decryptedCacheRef.current.get(item.id);
+          if (!decoded) {
+            const unsealed = await unsealInquiryPayload(item, vaultSession.privateKey);
+            if (unsealed) {
+              decoded = unsealed;
+              decryptedCacheRef.current.set(item.id, unsealed);
+            }
+          }
+          if (decoded) {
+            mergedMap.set(item.id, {
+              ...decoded,
+              read: vaultReadIds.has(item.id),
+            });
+          }
+        }
+      }
+
+      for (const c of cloudContactSubmissions) {
+        if (vaultDeletedIds.has(c.id)) continue;
+        if (!mergedMap.has(c.id)) {
+          mergedMap.set(c.id, {
+            ...c,
+            read: Boolean(c.read || vaultReadIds.has(c.id)),
+          });
+        }
+      }
+
+      for (const c of pendingSessionSubmissions) {
+        if (vaultDeletedIds.has(c.id)) continue;
+        if (!mergedMap.has(c.id)) {
+          mergedMap.set(c.id, {
+            ...c,
+            read: Boolean(c.read || vaultReadIds.has(c.id)),
+          });
+        }
+      }
+
+      if (cancelled) return;
+      const sorted = Array.from(mergedMap.values()).sort((a, b) =>
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+      );
+      setContactSubmissions(sorted);
+    };
+
+    void resolveInquiries();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isAdminAuthenticated,
+    vaultSession,
+    sealedDocs,
+    vaultReadIds,
+    vaultDeletedIds,
+    cloudContactSubmissions,
+    pendingSessionSubmissions,
+  ]);
 
   // Track unsynced local items compared to Firestore
   useEffect(() => {
@@ -1582,7 +1754,34 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
-  // CONTACT SUBMISSIONS (Public create -> Cloud Admin read/update/delete)
+  // CONTACT SUBMISSIONS (E2E Encrypted in sealedInquiries + passcode vault state)
+  const persistVaultState = async (
+    nextReadIds: Set<string>,
+    nextDeletedIds: Set<string>
+  ) => {
+    if (!vaultSession) return;
+    try {
+      const encrypted = await encryptVaultState(
+        {
+          readIds: Array.from(nextReadIds),
+          deletedIds: Array.from(nextDeletedIds),
+        },
+        vaultSession.wrappingKey
+      );
+      await updateDoc(doc(db, 'adminKeyVault', vaultSession.verifierHash), {
+        encryptedState: encrypted.encryptedState,
+        stateIv: encrypted.stateIv,
+        updatedAt: new Date().toISOString().slice(0, 64),
+      });
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        OperationType.UPDATE,
+        `adminKeyVault/${vaultSession.verifierHash}`
+      );
+    }
+  };
+
   const submitContact = async (
     submission: Omit<ContactSubmission, 'id' | 'createdAt' | 'read'>
   ) => {
@@ -1593,9 +1792,58 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
       read: false,
     };
+    const sanitized = sanitizeContactPayload(newSubmission);
+
+    let configData: { keyId?: string; publicKeyN?: string; publicKeyE?: string } | null = null;
+    try {
+      const configSnap = await getDocFromServer(doc(db, 'inquiryConfig', 'active'));
+      if (configSnap.exists()) {
+        configData = configSnap.data() as {
+          keyId?: string;
+          publicKeyN?: string;
+          publicKeyE?: string;
+        };
+      }
+    } catch {
+      try {
+        const cachedSnap = await getDoc(doc(db, 'inquiryConfig', 'active'));
+        if (cachedSnap.exists()) {
+          configData = cachedSnap.data() as {
+            keyId?: string;
+            publicKeyN?: string;
+            publicKeyE?: string;
+          };
+        }
+      } catch {
+        // fallback below
+      }
+    }
+
+    if (configData?.keyId && configData?.publicKeyN && configData?.publicKeyE) {
+      try {
+        const sealed = await sealInquiryPayload(
+          sanitized,
+          configData.publicKeyN,
+          configData.publicKeyE
+        );
+        await setDoc(doc(db, 'sealedInquiries', id), {
+          id,
+          keyId: configData.keyId,
+          wrappedKey: sealed.wrappedKey,
+          iv: sealed.iv,
+          ciphertext: sealed.ciphertext,
+          createdAt: String(sanitized.createdAt || newSubmission.createdAt),
+        });
+        setSessionInquiryCount((prev) => prev + 1);
+        return;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `sealedInquiries/${id}`);
+      }
+    }
 
     try {
-      await setDoc(doc(db, 'contactSubmissions', id), sanitizeContactPayload(newSubmission));
+      await setDoc(doc(db, 'contactSubmissions', id), sanitized);
+      setPendingSessionSubmissions((prev) => [newSubmission, ...prev]);
       setSessionInquiryCount((prev) => prev + 1);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `contactSubmissions/${id}`);
@@ -1603,40 +1851,85 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
 
   const markContactRead = async (id: string, read: boolean) => {
+    const nextRead = new Set<string>(vaultReadIds);
+    if (read) {
+      nextRead.add(id);
+    } else {
+      nextRead.delete(id);
+    }
+    setVaultReadIds(nextRead);
     setContactSubmissions((prev) => prev.map((c) => (c.id === id ? { ...c, read } : c)));
-    if (!isCloudAdminAuthorized) return;
-    try {
-      await updateDoc(doc(db, 'contactSubmissions', id), { read: Boolean(read) });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `contactSubmissions/${id}`);
+
+    await persistVaultState(nextRead, vaultDeletedIds);
+
+    if (isCloudAdminAuthorized && cloudContactSubmissions.some((c) => c.id === id)) {
+      try {
+        await updateDoc(doc(db, 'contactSubmissions', id), { read: Boolean(read) });
+      } catch {
+        // ignore if legacy doc does not exist
+      }
     }
   };
 
   const deleteContactSubmission = async (id: string) => {
+    const nextDeleted = new Set<string>(vaultDeletedIds);
+    nextDeleted.add(id);
+    const nextRead = new Set<string>(vaultReadIds);
+    nextRead.delete(id);
+    setVaultDeletedIds(nextDeleted);
+    setVaultReadIds(nextRead);
+    setPendingSessionSubmissions((prev) => prev.filter((c) => c.id !== id));
     setContactSubmissions((prev) => prev.filter((c) => c.id !== id));
-    if (!isCloudAdminAuthorized) return;
-    try {
-      await deleteDoc(doc(db, 'contactSubmissions', id));
-      showToast('Inquiry deleted permanently');
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `contactSubmissions/${id}`);
+
+    await persistVaultState(nextRead, nextDeleted);
+
+    if (isCloudAdminAuthorized) {
+      try {
+        if (sealedDocs.some((d) => d.id === id)) {
+          await deleteDoc(doc(db, 'sealedInquiries', id));
+        }
+        if (cloudContactSubmissions.some((c) => c.id === id)) {
+          await deleteDoc(doc(db, 'contactSubmissions', id));
+        }
+      } catch {
+        // already persisted in encrypted vault state
+      }
     }
+    showToast('Inquiry deleted permanently');
   };
 
   const clearAllContactSubmissions = async () => {
     const toDelete = [...contactSubmissions];
+    const nextDeleted = new Set<string>(vaultDeletedIds);
+    toDelete.forEach((sub) => nextDeleted.add(sub.id));
+    const nextRead = new Set<string>();
+    setVaultDeletedIds(nextDeleted);
+    setVaultReadIds(nextRead);
+    setPendingSessionSubmissions([]);
     setContactSubmissions([]);
-    if (!isCloudAdminAuthorized) return;
-    try {
-      const batch = writeBatch(db);
-      toDelete.forEach((sub) => {
-        batch.delete(doc(db, 'contactSubmissions', sub.id));
-      });
-      await batch.commit();
-      showToast('All client inquiries cleared');
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, 'contactSubmissions');
+
+    await persistVaultState(nextRead, nextDeleted);
+
+    if (isCloudAdminAuthorized) {
+      try {
+        const batch = writeBatch(db);
+        let ops = 0;
+        toDelete.forEach((sub) => {
+          if (sealedDocs.some((d) => d.id === sub.id)) {
+            batch.delete(doc(db, 'sealedInquiries', sub.id));
+            ops++;
+          }
+          if (cloudContactSubmissions.some((c) => c.id === sub.id)) {
+            batch.delete(doc(db, 'contactSubmissions', sub.id));
+            ops++;
+          }
+        });
+        if (ops > 0) await batch.commit();
+      } catch {
+        // already persisted in encrypted vault state
+      }
     }
+    showToast('All client inquiries cleared');
   };
 
   // ==========================================================================
@@ -1653,6 +1946,140 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       return (await res.json()) as { ok?: boolean; token?: string; error?: string };
     } catch {
       return null;
+    }
+  };
+
+  const ensureInquiryVault = async (passcode: string): Promise<void> => {
+    try {
+      const verifierHash = await derivePasscodeVerifierHash(passcode);
+      const wrappingKey = await derivePasscodeWrappingKey(passcode);
+
+      let metaSnap;
+      try {
+        metaSnap = await getDocFromServer(doc(db, 'adminAuthStatus', 'meta'));
+      } catch {
+        metaSnap = await getDoc(doc(db, 'adminAuthStatus', 'meta'));
+      }
+
+      if (!metaSnap.exists()) {
+        const claimBatch = writeBatch(db);
+        claimBatch.set(doc(db, 'adminAuth', 'passcode'), {
+          id: 'passcode',
+          verifierHash,
+          updatedAt: new Date().toISOString().slice(0, 64),
+        });
+        claimBatch.set(doc(db, 'adminAuthStatus', 'meta'), {
+          id: 'meta',
+          initialized: true,
+        });
+        await claimBatch.commit();
+      } else {
+        try {
+          await getDocFromServer(doc(db, 'adminVerifications', verifierHash));
+        } catch {
+          return;
+        }
+      }
+
+      const vaultRef = doc(db, 'adminKeyVault', verifierHash);
+      const vaultSnap = await getDocFromServer(vaultRef);
+
+      let activeKeyId = '';
+      let activePubN = '';
+      let activePubE = '';
+
+      if (vaultSnap.exists()) {
+        const data = vaultSnap.data() as {
+          keyId: string;
+          wrappedPrivateKey: string;
+          privateKeyIv: string;
+          encryptedState?: string;
+          stateIv?: string;
+        };
+        const privateKey = await unwrapPrivateKey(
+          data.wrappedPrivateKey,
+          data.privateKeyIv,
+          wrappingKey
+        );
+        const state = await decryptVaultState(
+          data.encryptedState || '',
+          data.stateIv || '',
+          wrappingKey
+        );
+        setVaultReadIds(new Set(state.readIds));
+        setVaultDeletedIds(new Set(state.deletedIds));
+        setVaultSession({ verifierHash, wrappingKey, privateKey });
+
+        try {
+          const cfgSnap = await getDocFromServer(doc(db, 'inquiryConfig', 'active'));
+          if (cfgSnap.exists()) {
+            const cfg = cfgSnap.data() as { keyId: string; publicKeyN: string; publicKeyE: string };
+            activeKeyId = cfg.keyId;
+            activePubN = cfg.publicKeyN;
+            activePubE = cfg.publicKeyE;
+          }
+        } catch {
+          // ignore
+        }
+      } else {
+        const generated = await generateInquiryKeyPair();
+        const wrapped = await wrapPrivateKey(generated.pkcs8PrivateKey, wrappingKey);
+        const emptyState = await encryptVaultState({ readIds: [], deletedIds: [] }, wrappingKey);
+        const nowIso = new Date().toISOString().slice(0, 64);
+
+        const initBatch = writeBatch(db);
+        initBatch.set(doc(db, 'inquiryConfig', 'active'), {
+          id: 'active',
+          keyId: generated.keyId,
+          publicKeyN: generated.publicKeyN,
+          publicKeyE: generated.publicKeyE,
+          updatedAt: nowIso,
+        });
+        initBatch.set(vaultRef, {
+          id: verifierHash,
+          keyId: generated.keyId,
+          wrappedPrivateKey: wrapped.wrappedPrivateKey,
+          privateKeyIv: wrapped.privateKeyIv,
+          encryptedState: emptyState.encryptedState,
+          stateIv: emptyState.stateIv,
+          updatedAt: nowIso,
+        });
+        await initBatch.commit();
+
+        activeKeyId = generated.keyId;
+        activePubN = generated.publicKeyN;
+        activePubE = generated.publicKeyE;
+        setVaultReadIds(new Set());
+        setVaultDeletedIds(new Set());
+        setVaultSession({
+          verifierHash,
+          wrappingKey,
+          privateKey: generated.privateKey,
+        });
+      }
+
+      if (pendingSessionSubmissions.length > 0 && activeKeyId && activePubN && activePubE) {
+        const toSeal = [...pendingSessionSubmissions];
+        for (const sub of toSeal) {
+          try {
+            const sanitized = sanitizeContactPayload(sub);
+            const sealed = await sealInquiryPayload(sanitized, activePubN, activePubE);
+            await setDoc(doc(db, 'sealedInquiries', sub.id), {
+              id: sub.id,
+              keyId: activeKeyId,
+              wrappedKey: sealed.wrappedKey,
+              iv: sealed.iv,
+              ciphertext: sealed.ciphertext,
+              createdAt: String(sanitized.createdAt || sub.createdAt),
+            });
+          } catch {
+            // keep in pendingSessionSubmissions if sealing fails
+          }
+        }
+        setPendingSessionSubmissions([]);
+      }
+    } catch (err) {
+      console.error('Failed to unlock inquiry vault:', err);
     }
   };
 
@@ -1673,6 +2100,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         initialized: true,
       });
       await batch.commit();
+      await ensureInquiryVault(trimmed);
       setAdminToken('cloud-verified');
       setAdminAuthProvider('firestore');
       setAdminAuthMode('login');
@@ -1699,6 +2127,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
       const verifierHash = await derivePasscodeVerifierHash(trimmed);
       await getDocFromServer(doc(db, 'adminVerifications', verifierHash));
+      await ensureInquiryVault(trimmed);
       setAdminToken('cloud-verified');
       setAdminAuthProvider('firestore');
       setAdminAuthMode('login');
@@ -1742,6 +2171,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
         return { ok: false, error: data.error || 'Invalid administrator passcode.' };
       }
+      await ensureInquiryVault(trimmed);
       setAdminToken(data.token);
       setAdminAuthMode('login');
       showToast('Admin Portal unlocked');
@@ -1782,6 +2212,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (!res.ok || !data.token) {
         return { ok: false, error: data.error || 'Failed to set admin passcode.' };
       }
+      await ensureInquiryVault(trimmed);
       setAdminToken(data.token);
       setAdminAuthMode('login');
       showToast('Admin passcode set & portal unlocked');
@@ -1808,6 +2239,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
       const batch = writeBatch(db);
       batch.delete(doc(db, 'adminAuth', 'passcode'));
       batch.delete(doc(db, 'adminAuthStatus', 'meta'));
+      batch.delete(doc(db, 'inquiryConfig', 'active'));
       await batch.commit();
       setAdminAuthProvider('firestore');
       setAdminAuthMode('claim');
@@ -1821,6 +2253,12 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const adminLogout = async () => {
     setAdminToken(null);
+    setVaultSession(null);
+    setSealedDocs([]);
+    setVaultReadIds(new Set());
+    setVaultDeletedIds(new Set());
+    decryptedCacheRef.current.clear();
+    setContactSubmissions([]);
     showToast('Locked Admin Portal');
   };
 

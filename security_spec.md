@@ -24,4 +24,7 @@
 14. **Passcode Re-Claim Overwrite**: Unauthenticated client attempts `setDoc('/adminAuth/passcode', ...)` after initialization. Rejected by `!exists(.../adminAuth/passcode)` and `allow update: if isAdmin()`.
 15. **Non-Atomic Claim Split**: Client tries creating `/adminAuthStatus/meta` without `/adminAuth/passcode` in the same batch. Rejected by `existsAfter(...)`.
 16. **Passcode Verification Mismatch**: Client calls `getDoc('/adminVerifications/<wrong64hex>')`. Rejected with `PERMISSION_DENIED` by Firestore server-side comparison against `/adminAuth/passcode`.
-
+17. **Unauthorized Vault Read/Write**: Client calls `getDoc` or `setDoc` on `/adminKeyVault/<wrong64hex>`. Rejected by `candidateHash == get(.../adminAuth/passcode).data.verifierHash`.
+18. **Rogue Public Key Replacement**: Attacker attempts `setDoc('/inquiryConfig/active', ...)` without updating `/adminKeyVault/{verifierHash}` in the same atomic batch. Rejected by `getAfter(...)` keyId binding.
+19. **Mismatched Sealed Inquiry KeyId**: Visitor attempts creating `/sealedInquiries/{id}` with `keyId` not matching `/inquiryConfig/active.keyId`. Rejected by Firestore rule check.
+20. **Sealed Inquiry Tampering**: Non-admin attempts `updateDoc` or `deleteDoc` on `/sealedInquiries/{id}`. Rejected by `allow update: if false;` and `allow delete: if isAdmin()`.

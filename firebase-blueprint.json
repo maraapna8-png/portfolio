@@ -161,6 +161,48 @@
         "candidateHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$" }
       },
       "required": ["candidateHash"]
+    },
+    "InquiryConfig": {
+      "title": "InquiryConfig",
+      "description": "Public RSA-OAEP-256 encryption key parameters used by visitors to seal inquiries for the admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "keyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "publicKeyN": { "type": "string", "minLength": 200, "maxLength": 800, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "publicKeyE": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Za-z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "keyId", "publicKeyN", "publicKeyE", "updatedAt"]
+    },
+    "AdminKeyVault": {
+      "title": "AdminKeyVault",
+      "description": "Passcode-protected encrypted private key and encrypted inquiry read/delete state indexed by the blind passcode verifier hash.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$" },
+        "keyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wrappedPrivateKey": { "type": "string", "minLength": 16, "maxLength": 6000 },
+        "privateKeyIv": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "encryptedState": { "type": "string", "maxLength": 100000 },
+        "stateIv": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "keyId", "wrappedPrivateKey", "privateKeyIv", "encryptedState", "stateIv", "updatedAt"]
+    },
+    "SealedInquiry": {
+      "title": "SealedInquiry",
+      "description": "End-to-end encrypted client inquiry containing zero plaintext PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "keyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wrappedKey": { "type": "string", "minLength": 64, "maxLength": 2000 },
+        "iv": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "ciphertext": { "type": "string", "minLength": 16, "maxLength": 25000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "keyId", "wrappedKey", "iv", "ciphertext", "createdAt"]
     }
   },
   "firestore": {
@@ -175,6 +217,18 @@
     "/adminVerifications/{candidateHash}": {
       "schema": { "$ref": "#/entities/AdminVerification" },
       "description": "Blind server-side passcode verifier checked purely in Firestore rules."
+    },
+    "/inquiryConfig/{docId}": {
+      "schema": { "$ref": "#/entities/InquiryConfig" },
+      "description": "Public RSA-OAEP public key doc (docId = active) for encrypting visitor inquiries."
+    },
+    "/adminKeyVault/{candidateHash}": {
+      "schema": { "$ref": "#/entities/AdminKeyVault" },
+      "description": "Passcode-verified encrypted private key and inquiry read/delete state."
+    },
+    "/sealedInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/SealedInquiry" },
+      "description": "Immutable E2E encrypted client inquiries (ciphertext only, zero plaintext PII)."
     },
     "/siteConfig/{docId}": {
       "schema": { "$ref": "#/entities/SiteInfo" },
@@ -202,7 +256,7 @@
     },
     "/contactSubmissions/{submissionId}": {
       "schema": { "$ref": "#/entities/ContactSubmission" },
-      "description": "Client inquiries with PII; public create allowed, read/update/delete strictly admin-only."
+      "description": "Legacy client inquiries with PII; public create allowed, read/update/delete strictly admin-only."
     }
   }
 }

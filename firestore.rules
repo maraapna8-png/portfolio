@@ -203,6 +203,55 @@ service cloud.firestore {
         && data.initialized == true;
     }
 
+    function isValidInquiryConfig(data) {
+      return data.keys().hasAll(['id', 'keyId', 'publicKeyN', 'publicKeyE', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'keyId', 'publicKeyN', 'publicKeyE', 'updatedAt'])
+        && data.id == 'active'
+        && isValidId(data.keyId)
+        && data.keyId.size() <= 64
+        && isBoundedString(data.publicKeyN, 200, 800)
+        && data.publicKeyN.matches('^[A-Za-z0-9_\\-]+$')
+        && isBoundedString(data.publicKeyE, 2, 16)
+        && data.publicKeyE.matches('^[A-Za-z0-9_\\-]+$')
+        && isBoundedString(data.updatedAt, 1, 64);
+    }
+
+    function isValidAdminKeyVault(data) {
+      return data.keys().hasAll([
+          'id', 'keyId', 'wrappedPrivateKey', 'privateKeyIv',
+          'encryptedState', 'stateIv', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'keyId', 'wrappedPrivateKey', 'privateKeyIv',
+          'encryptedState', 'stateIv', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id.matches('^[0-9a-f]{64}$')
+        && isValidId(data.keyId)
+        && data.keyId.size() <= 64
+        && isBoundedString(data.wrappedPrivateKey, 16, 6000)
+        && isBoundedString(data.privateKeyIv, 8, 64)
+        && isBoundedString(data.encryptedState, 0, 100000)
+        && isBoundedString(data.stateIv, 0, 64)
+        && isBoundedString(data.updatedAt, 1, 64);
+    }
+
+    function isValidSealedInquiry(data) {
+      return data.keys().hasAll([
+          'id', 'keyId', 'wrappedKey', 'iv', 'ciphertext', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'keyId', 'wrappedKey', 'iv', 'ciphertext', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.keyId)
+        && data.keyId.size() <= 64
+        && isBoundedString(data.wrappedKey, 64, 2000)
+        && isBoundedString(data.iv, 8, 64)
+        && isBoundedString(data.ciphertext, 16, 25000)
+        && isBoundedString(data.createdAt, 1, 64);
+    }
+
     // =========================================================================
     // COLLECTION MATCH BLOCKS
     // =========================================================================
@@ -250,6 +299,70 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/adminAuth/passcode)
         && candidateHash == get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash;
       allow list, create, update, delete: if false;
+    }
+
+    // Public RSA-OAEP Key Parameters for Sealing Client Inquiries
+    match /inquiryConfig/{docId} {
+      allow get: if isValidId(docId) && docId == 'active';
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && docId == 'active'
+        && isValidInquiryConfig(incoming())
+        && exists(/databases/$(database)/documents/adminAuth/passcode)
+        && !exists(/databases/$(database)/documents/inquiryConfig/active)
+        && getAfter(/databases/$(database)/documents/adminKeyVault/$(get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash)).data.keyId == incoming().keyId;
+      allow update: if isValidInquiryConfig(incoming())
+        && isValidId(docId)
+        && docId == 'active'
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['keyId', 'publicKeyN', 'publicKeyE', 'updatedAt'])
+        && (
+          isAdmin() || (
+            exists(/databases/$(database)/documents/adminAuth/passcode)
+            && getAfter(/databases/$(database)/documents/adminKeyVault/$(get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash)).data.keyId == incoming().keyId
+          )
+        );
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // Passcode-Protected Key Vault & Encrypted Inquiry State
+    match /adminKeyVault/{candidateHash} {
+      allow get: if isValidId(candidateHash)
+        && candidateHash.matches('^[0-9a-f]{64}$')
+        && exists(/databases/$(database)/documents/adminAuth/passcode)
+        && candidateHash == get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash;
+      allow list: if false;
+      allow create: if isValidId(candidateHash)
+        && candidateHash.matches('^[0-9a-f]{64}$')
+        && isValidAdminKeyVault(incoming())
+        && incoming().id == candidateHash
+        && exists(/databases/$(database)/documents/adminAuth/passcode)
+        && candidateHash == get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash
+        && !exists(/databases/$(database)/documents/adminKeyVault/$(candidateHash))
+        && existsAfter(/databases/$(database)/documents/inquiryConfig/active);
+      allow update: if isValidAdminKeyVault(incoming())
+        && isValidId(candidateHash)
+        && candidateHash.matches('^[0-9a-f]{64}$')
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'encryptedState', 'stateIv', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/adminAuth/passcode)
+        && candidateHash == get(/databases/$(database)/documents/adminAuth/passcode).data.verifierHash;
+      allow delete: if isAdmin() && isValidId(candidateHash);
+    }
+
+    // End-to-End Encrypted Client Inquiries (Zero plaintext PII)
+    match /sealedInquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId);
+      allow list: if true;
+      allow create: if isValidId(inquiryId)
+        && isValidSealedInquiry(incoming())
+        && incoming().id == inquiryId
+        && exists(/databases/$(database)/documents/inquiryConfig/active)
+        && incoming().keyId == get(/databases/$(database)/documents/inquiryConfig/active).data.keyId;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(inquiryId);
     }
 
     // Portfolio Site Configuration (Public Read, Admin Write)

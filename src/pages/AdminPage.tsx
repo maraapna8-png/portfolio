@@ -33,8 +33,6 @@ import {
   ChevronLeft,
   ChevronRight,
   GripVertical,
-  CloudUpload,
-  RefreshCw,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { resolveGalleryMedia, extractGoogleDriveId, normalizeImageUrl } from '../utils/mediaUtils';
@@ -50,12 +48,6 @@ export const AdminPage: React.FC = () => {
     adminClaimPasscode,
     resetCloudPasscode,
     adminLogout,
-    isCloudAdminAuthorized,
-    authUser,
-    connectCloudSync,
-    syncLocalToCloud,
-    localUnsyncedCount,
-    isSyncingCloud,
     projects,
     addProject,
     updateProject,
@@ -73,7 +65,6 @@ export const AdminPage: React.FC = () => {
     updateTimelineItem,
     deleteTimelineItem,
     contactSubmissions,
-    sessionInquiryCount,
     markContactRead,
     deleteContactSubmission,
     clearAllContactSubmissions,
@@ -86,7 +77,6 @@ export const AdminPage: React.FC = () => {
     services,
     updateService,
     resetAllToDefault,
-    showToast,
   } = usePortfolio();
 
   // Authentication State
@@ -95,8 +85,6 @@ export const AdminPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [isConnectingCloud, setIsConnectingCloud] = useState(false);
-  const [cloudConnectError, setCloudConnectError] = useState<string | null>(null);
 
   // Drag and drop reordering states
   const [draggedProjectIndex, setDraggedProjectIndex] = useState<number | null>(null);
@@ -192,20 +180,6 @@ export const AdminPage: React.FC = () => {
       }
     } finally {
       setIsSigningIn(false);
-    }
-  };
-
-  const handleConnectCloudSync = async () => {
-    setCloudConnectError(null);
-    setIsConnectingCloud(true);
-    try {
-      const result = await connectCloudSync();
-      if (!result.ok && result.error) {
-        setCloudConnectError(result.error);
-        showToast(result.error);
-      }
-    } finally {
-      setIsConnectingCloud(false);
     }
   };
 
@@ -481,53 +455,12 @@ export const AdminPage: React.FC = () => {
               Admin Management Portal
             </h1>
             <p className="text-xs text-slate-400">
-              {isCloudAdminAuthorized
-                ? `M Abdullah Azam • Cloud Sync Active (${authUser?.email || 'Connected'})`
-                : 'M Abdullah Azam • Passcode Unlocked'}
+              M Abdullah Azam • Passcode Unlocked
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {!isCloudAdminAuthorized ? (
-            <button
-              type="button"
-              onClick={handleConnectCloudSync}
-              disabled={isConnectingCloud}
-              className="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-400/40 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title="Connect Google account to sync portfolio changes to Firestore across Live and AI Studio"
-            >
-              {isConnectingCloud ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <CloudUpload className="w-3.5 h-3.5" />
-              )}
-              <span>Connect Cloud Sync</span>
-            </button>
-          ) : (
-            localUnsyncedCount > 0 && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const count = await syncLocalToCloud();
-                  if (count > 0) {
-                    showToast(`Synced ${count} browser item(s) to shared cloud database`);
-                  }
-                }}
-                disabled={isSyncingCloud}
-                className="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/40 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Push locally saved items from this browser into the shared cloud database"
-              >
-                {isSyncingCloud ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <CloudUpload className="w-3.5 h-3.5" />
-                )}
-                <span>Sync Browser Changes ({localUnsyncedCount})</span>
-              </button>
-            )
-          )}
-
           <button
             onClick={resetAllToDefault}
             className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
@@ -582,10 +515,8 @@ export const AdminPage: React.FC = () => {
           }`}
         >
           <Mail className="w-4 h-4" />
-          <span>
-            Inquiries ({isCloudAdminAuthorized ? contactSubmissions.length : 'Sync Needed'})
-          </span>
-          {isCloudAdminAuthorized && unreadCount > 0 && (
+          <span>Inquiries ({contactSubmissions.length})</span>
+          {unreadCount > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] bg-cyan-400 text-black font-bold">
               {unreadCount} new
             </span>
@@ -1361,17 +1292,15 @@ export const AdminPage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-white">Client Inquiry Submissions</h2>
-                {isCloudAdminAuthorized && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-600/20 text-cyan-300 border border-blue-500/30">
-                    {contactSubmissions.length}
-                  </span>
-                )}
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-600/20 text-cyan-300 border border-blue-500/30">
+                  {contactSubmissions.length}
+                </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 Read customer requests, mark read/unread status, delete inquiries, or reply directly.
               </p>
             </div>
-            {isCloudAdminAuthorized && contactSubmissions.length > 0 && (
+            {contactSubmissions.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
@@ -1392,47 +1321,6 @@ export const AdminPage: React.FC = () => {
             )}
           </div>
 
-          {!isCloudAdminAuthorized ? (
-            <div className="p-8 rounded-2xl bg-[#080d1a] border border-cyan-500/40 text-center space-y-4 shadow-xl">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 flex items-center justify-center mx-auto">
-                <CloudUpload className="w-6 h-6" />
-              </div>
-              <div className="space-y-1.5 max-w-lg mx-auto">
-                <h3 className="text-base font-bold text-white">
-                  Connect Firebase to View Client Inquiries
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  All &ldquo;Hire Me&rdquo; and Contact requests are saved directly to Firebase. For client privacy, sign in with your owner Google account (<code className="text-cyan-300">maraapna8@gmail.com</code>) once to load and manage live inquiries here.
-                </p>
-                {sessionInquiryCount > 0 && (
-                  <p className="text-xs text-emerald-400 font-semibold pt-1">
-                    {sessionInquiryCount} new inquiry submitted in this session is waiting in Firebase!
-                  </p>
-                )}
-              </div>
-
-              {cloudConnectError && (
-                <div className="max-w-lg mx-auto p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-start gap-2 text-left">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <span>{cloudConnectError}</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleConnectCloudSync}
-                disabled={isConnectingCloud}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-600/30 hover:shadow-blue-500/50 inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 transition-all"
-              >
-                {isConnectingCloud ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <CloudUpload className="w-4 h-4" />
-                )}
-                <span>{isConnectingCloud ? 'Connecting to Firebase...' : 'Connect Firebase & Load Inquiries'}</span>
-              </button>
-            </div>
-          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Submissions List */}
             <div className="lg:col-span-6 space-y-3">
@@ -1591,7 +1479,6 @@ export const AdminPage: React.FC = () => {
               )}
             </div>
           </div>
-          )}
         </div>
       )}
 

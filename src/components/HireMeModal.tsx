@@ -24,9 +24,10 @@ export const HireMeModal: React.FC = () => {
     setSubmitError(null);
     const cleanName = fullName.trim();
     const cleanEmail = email.trim();
+    const cleanPhone = phone.trim();
     const cleanMsg = message.trim();
 
-    if (!cleanName || !cleanEmail || !cleanMsg) {
+    if (!cleanName || !cleanEmail || !cleanPhone || !cleanMsg) {
       setSubmitError('Please fill out all required fields.');
       return;
     }
@@ -40,7 +41,7 @@ export const HireMeModal: React.FC = () => {
       await submitContact({
         fullName: cleanName,
         email: cleanEmail,
-        phone: phone.trim() || 'Not provided',
+        phone: cleanPhone,
         serviceRequired,
         projectBudget,
         projectDetails: projectDetails.trim() || serviceRequired,
@@ -206,10 +207,11 @@ export const HireMeModal: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Phone / WhatsApp (Optional)
+                    Phone / WhatsApp <span className="text-blue-400">*</span>
                   </label>
                   <input
                     type="tel"
+                    required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+1 (555) 000-0000"
