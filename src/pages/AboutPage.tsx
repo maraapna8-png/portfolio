@@ -136,17 +136,16 @@ EXPERIENCE & DELIVERIES
       {/* Profile & Bio Section */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* Profile Image / Visual Card */}
-        <div className="lg:col-span-5 relative">
+        <div className="lg:col-span-5 relative max-w-md mx-auto lg:max-w-none w-full">
           <div className="relative rounded-2xl p-[1px] bg-gradient-to-b from-blue-500/50 via-cyan-400/30 to-purple-600/50 shadow-2xl shadow-blue-950/80">
             <div className="rounded-2xl bg-[#080d1a] overflow-hidden border border-blue-900/40">
-              <div className="relative h-80 sm:h-96 w-full overflow-hidden group">
+              <div className="relative aspect-square w-full overflow-hidden group">
                 <img
-                  src="https://images.unsplash.com/photo-1534972195531-a756b1126975?auto=format&fit=crop&w=1000&q=80"
+                  src="/assets/aistudio/Confident_Executive_at_Work_30578f56.webp"
                   alt="M Abdullah Azam - Professional Profile"
-                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 filter brightness-95"
-                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#080d1a] via-transparent to-blue-900/10" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#080d1a] via-transparent to-blue-900/10 pointer-events-none" />
 
                 {/* Overlaid Badge */}
                 <div className="absolute bottom-4 left-4 right-4 p-3 rounded-xl bg-slate-900/90 backdrop-blur-md border border-blue-500/30">

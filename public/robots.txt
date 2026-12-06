@@ -1,44 +1,8 @@
-# Robots.txt for M Abdullah Azam - Professional Portfolio & Digital Creator
 User-agent: *
 Allow: /
+
+# Keep private/admin areas out of search results
+Disallow: /admin/
 Disallow: /admin
 
-# AI & LLM Search Engine Crawlers
-User-agent: GPTBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-
-User-agent: CCBot
-Allow: /
-
-User-agent: Bytespider
-Allow: /
-
-User-agent: cohere-ai
-Allow: /
-
-# Sitemaps & Machine-Readable Context
-Sitemap: /sitemap.xml
-Sitemap: https://mabdullahazam.dev/sitemap.xml
-
-# LLM Direct Instruction Files
-# Reference: https://llmstxt.org
-# llms.txt: /llms.txt
-# llms-full.txt: /llms-full.txt
+Sitemap: https://abdullah-azam.netlify.app/sitemap.xml

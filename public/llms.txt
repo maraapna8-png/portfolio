@@ -1,46 +1,24 @@
-# M Abdullah Azam - Portfolio & Professional Profile
-> High-performance Web Developer, Video Creator, and Digital Creator specializing in responsive React/TypeScript web applications, business platforms, and multimedia digital experiences.
+# M Abdullah Azam
 
-## Core Identity
-- **Full Name**: M Abdullah Azam
-- **Primary Roles**: Web Developer | Video Creator | Digital Creator
-- **Email**: maraapna8@gmail.com
-- **Direct Inquiry**: maraapna8@gmail.com
-- **Phone**: +92 343 0277466
-- **WhatsApp**: +92 343 0277466 (Available via interactive portfolio button)
-- **Location**: Multan, Pakistan (Serving clients worldwide)
-- **Status**: Available for Freelance, Full-time Remote, & Contract Work
-- **Track Record**: 25+ Completed Projects, 25+ Deployed Websites, 23+ Satisfied Clients, 2+ Years Experience
+> Website development and digital content services in Pakistan.
 
-## Technical Expertise
-- **Frontend Development**: React 19, TypeScript, JavaScript (ESNext), Tailwind CSS 4, Framer Motion, Vite, HTML5, CSS3
-- **Full-Stack & APIs**: Node.js, Express, REST APIs, Google Gemini AI API, Firebase Authentication & Firestore
-- **Multimedia & Video**: 4K Video Editing, Motion Graphics, Promo Videos, Cinematic Voiceovers & Soundtracks
-- **Performance & SEO**: Modern Core Web Vitals, Structured Data (JSON-LD), XML Sitemaps, Robots Directives, LLMs.txt integration
+## Services
+- Business website development
+- E-commerce website development
+- School and educational website development
+- Doctor and clinic website development
+- Portfolio and personal website development
+- Website redesign
+- Business video creation
+- CV creation
 
-## Featured Live Deployments
-- [Personal Portfolio](https://abdullah-azam.netlify.app/): Developer portfolio showcasing skills, projects, dynamic CMS admin, and client reviews.
-- [SK Tea Company](https://sk-tea-company.netlify.app/): Artisanal e-commerce presentation platform engineered with React, Tailwind CSS, TypeScript, and Framer Motion.
-- [AI Nexoraa](https://ai-nexoraa.netlify.app/): Futuristic AI-powered digital platform integrating Google Gemini AI and responsive streaming UI.
-- [Dr. Abdullah Medical Clinic](https://dr-abdullah-clinic.netlify.app/): Healthcare appointment booking and patient portal.
-- [Nexora 3D Video & Audio Showcase](/assets/nexora_promo.mp4): 4K motion graphics promo video with custom narration and ambient synth soundtrack.
+## Website
+https://abdullah-azam.netlify.app/
 
-## Services Offered
-1. **Full-Stack Web Development**: Custom responsive web applications built from scratch with clean code, type safety, and maximum speed.
-2. **Business Websites**: Conversion-optimized landing pages and brand showcases tailored for businesses and startups.
-3. **Portfolio & Personal Branding**: Interactive, dark-mode, animated portfolios designed to convert visitors into clients.
-4. **Video Creation & Motion Graphics**: High-impact promotional reels, brand reveals, and multimedia content.
-5. **Resume & CV Creation**: Modern ATS-compatible developer and executive CVs.
+## Contact
+WhatsApp / Phone: +92 343 0277466
 
-## Site Navigation
-- [Home Page](https://mabdullahazam.dev/): Hero, highlights, quick project previews, and metrics.
-- [About](https://mabdullahazam.dev/#about): Biography, skills breakdown, and career background.
-- [Projects](https://mabdullahazam.dev/#projects): Filterable showcase with live links and source code.
-- [Gallery](https://mabdullahazam.dev/#gallery): Screenshots, 4K video player, and certifications.
-- [History](https://mabdullahazam.dev/#history): Interactive career milestones and achievements.
-- [Contact](https://mabdullahazam.dev/#contact): Direct contact form and message submission.
+## Location
+Dera Ismail Khan, Pakistan
 
-## Structured Files
-- [Sitemap](https://mabdullahazam.dev/sitemap.xml): Complete XML sitemap for search crawlers.
-- [Robots](https://mabdullahazam.dev/robots.txt): Machine crawler access rules.
-- [Full LLM Context](https://mabdullahazam.dev/llms-full.txt): Comprehensive deep context for LLM agents.
+For current service details, pricing and availability, use the contact information on the website.

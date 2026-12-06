@@ -359,11 +359,14 @@ const readLocalSiteInfo = (): SiteInfo => {
       if (parsed.email === 'contact@mabdullahazam.dev') {
         parsed.email = ADMIN_EMAIL;
       }
-      if (!parsed.phone || parsed.phone.includes('1234567')) {
+      if (!parsed.phone || parsed.phone.includes('1234567') || parsed.phone.includes('9269700')) {
         parsed.phone = '+92 343 0277466';
       }
-      if (!parsed.whatsapp || parsed.whatsapp.includes('1234567')) {
+      if (!parsed.whatsapp || parsed.whatsapp.includes('1234567') || parsed.whatsapp.includes('9269700')) {
         parsed.whatsapp = '+92 343 0277466';
+      }
+      if (!parsed.location || parsed.location.includes('Lahore') || parsed.location.includes('Multan')) {
+        parsed.location = 'Dera Ismail Khan, Pakistan / Remote Worldwide';
       }
       return { ...initialSiteInfo, ...parsed };
     }

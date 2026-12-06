@@ -15,7 +15,7 @@ export const initialSiteInfo: SiteInfo = {
   email: 'maraapna8@gmail.com',
   phone: '+92 343 0277466',
   whatsapp: '+92 343 0277466',
-  location: 'Lahore, Pakistan / Remote Worldwide',
+  location: 'Dera Ismail Khan, Pakistan / Remote Worldwide',
   availability: 'Available for Freelance & Contract Projects',
   whoIAm:
     'I am M Abdullah Azam, a dedicated web developer and digital creator with a deep focus on crafting high-performance, user-centric web applications and compelling multimedia content. I transform ideas into functional, clean, and scalable web solutions.',

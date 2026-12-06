@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Keep private/admin areas out of search results
+Disallow: /admin/
+Disallow: /admin
+
+Sitemap: https://abdullah-azam.netlify.app/sitemap.xml
