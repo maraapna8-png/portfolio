@@ -15,6 +15,7 @@ import { HireMeModal } from './components/HireMeModal';
 import { Toast } from './components/Toast';
 import { WelcomeSplash } from './components/WelcomeSplash';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { CursorSpotlight } from './components/CursorSpotlight';
 import { motion, AnimatePresence } from 'motion/react';
 
 const PortfolioContent: React.FC = () => {
@@ -46,6 +47,7 @@ const PortfolioContent: React.FC = () => {
       {/* Background Ambience & Lighting */}
       <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-blue-600/15 via-cyan-500/10 to-transparent blur-[140px] pointer-events-none -z-10" />
       <div className="fixed bottom-0 right-0 w-[500px] h-[350px] bg-indigo-600/10 blur-[140px] pointer-events-none -z-10" />
+      <CursorSpotlight />
 
       {/* Navigation Header */}
       <Navbar />
