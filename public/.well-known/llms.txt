@@ -3,6 +3,6 @@
 
 - Author: M Abdullah Azam
 - Email: maraapna8@gmail.com
-- Full Documentation: https://mabdullahazam.dev/llms.txt
-- Sitemap: https://mabdullahazam.dev/sitemap.xml
-- Robots: https://mabdullahazam.dev/robots.txt
+- Full Documentation: https://abdullahdev-com.netlify.app/llms.txt
+- Sitemap: https://abdullahdev-com.netlify.app/sitemap.xml
+- Robots: https://abdullahdev-com.netlify.app/robots.txt

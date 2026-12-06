@@ -19,7 +19,7 @@
 - **Performance & SEO**: Modern Core Web Vitals, Structured Data (JSON-LD), XML Sitemaps, Robots Directives, LLMs.txt integration
 
 ## Featured Live Deployments
-- [Personal Portfolio](https://abdullah-azam.netlify.app/): Developer portfolio showcasing skills, projects, dynamic CMS admin, and client reviews.
+- [Personal Portfolio](https://abdullahdev-com.netlify.app/): Developer portfolio showcasing skills, projects, dynamic CMS admin, and client reviews.
 - [SK Tea Company](https://sk-tea-company.netlify.app/): Artisanal e-commerce presentation platform engineered with React, Tailwind CSS, TypeScript, and Framer Motion.
 - [AI Nexoraa](https://ai-nexoraa.netlify.app/): Futuristic AI-powered digital platform integrating Google Gemini AI and responsive streaming UI.
 - [Dr. Abdullah Medical Clinic](https://dr-abdullah-clinic.netlify.app/): Healthcare appointment booking and patient portal.
@@ -33,14 +33,14 @@
 5. **Resume & CV Creation**: Modern ATS-compatible developer and executive CVs.
 
 ## Site Navigation
-- [Home Page](https://mabdullahazam.dev/): Hero, highlights, quick project previews, and metrics.
-- [About](https://mabdullahazam.dev/#about): Biography, skills breakdown, and career background.
-- [Projects](https://mabdullahazam.dev/#projects): Filterable showcase with live links and source code.
-- [Gallery](https://mabdullahazam.dev/#gallery): Screenshots, 4K video player, and certifications.
-- [History](https://mabdullahazam.dev/#history): Interactive career milestones and achievements.
-- [Contact](https://mabdullahazam.dev/#contact): Direct contact form and message submission.
+- [Home Page](https://abdullahdev-com.netlify.app/): Hero, highlights, quick project previews, and metrics.
+- [About](https://abdullahdev-com.netlify.app/#about): Biography, skills breakdown, and career background.
+- [Projects](https://abdullahdev-com.netlify.app/#projects): Filterable showcase with live links and source code.
+- [Gallery](https://abdullahdev-com.netlify.app/#gallery): Screenshots, 4K video player, and certifications.
+- [History](https://abdullahdev-com.netlify.app/#history): Interactive career milestones and achievements.
+- [Contact](https://abdullahdev-com.netlify.app/#contact): Direct contact form and message submission.
 
 ## Structured Files
-- [Sitemap](https://mabdullahazam.dev/sitemap.xml): Complete XML sitemap for search crawlers.
-- [Robots](https://mabdullahazam.dev/robots.txt): Machine crawler access rules.
-- [Full LLM Context](https://mabdullahazam.dev/llms-full.txt): Comprehensive deep context for LLM agents.
+- [Sitemap](https://abdullahdev-com.netlify.app/sitemap.xml): Complete XML sitemap for search crawlers.
+- [Robots](https://abdullahdev-com.netlify.app/robots.txt): Machine crawler access rules.
+- [LLMs Summary](https://abdullahdev-com.netlify.app/llms.txt): Concise context for LLM agents.

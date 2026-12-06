@@ -150,7 +150,7 @@ export const initialProjects: Project[] = [
     ],
     technologies: ['React', 'Tailwind CSS v4', 'TypeScript', 'Motion', 'Vite'],
     imageUrl: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80',
-    liveUrl: 'https://abdullah-azam.netlify.app/',
+    liveUrl: 'https://abdullahdev-com.netlify.app/',
     githubUrl: 'https://github.com/mabdullahazam/dev-portfolio',
     challenges: 'Balancing rich interactivity with ultra-fast initial load times across low-bandwidth mobile devices.',
     solution: 'Employed modular code-splitting, pure CSS glowing effects, and optimized asset caching.',

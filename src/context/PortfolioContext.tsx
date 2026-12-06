@@ -401,7 +401,10 @@ const readLocalProjects = (): Project[] => {
           if (p.id === 'proj-4' || titleLower.includes('personal portfolio')) {
             return {
               ...p,
-              liveUrl: p.liveUrl || 'https://abdullah-azam.netlify.app/',
+              liveUrl:
+                !p.liveUrl || p.liveUrl.includes('abdullah-azam.netlify.app')
+                  ? 'https://abdullahdev-com.netlify.app/'
+                  : p.liveUrl,
             };
           }
           return p;
