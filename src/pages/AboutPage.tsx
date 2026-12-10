@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { usePortfolio } from '../context/PortfolioContext';
 import {
   Sparkles,
-  Download,
   CheckCircle2,
   Code2,
   Video,
@@ -22,7 +21,7 @@ import {
 import { motion } from 'motion/react';
 
 export const AboutPage: React.FC = () => {
-  const { siteInfo, skills, setActivePage, openHireMe, showToast } = usePortfolio();
+  const { siteInfo, skills, setActivePage, openHireMe } = usePortfolio();
   const [activeCategory, setActiveCategory] = useState<string>('All');
 
   const categories = ['All', 'Frontend', 'Design & UX', 'Content & Video', 'AI & Tools'];
@@ -67,55 +66,6 @@ export const AboutPage: React.FC = () => {
       default:
         return <Sparkles className="w-5 h-5 text-cyan-400" />;
     }
-  };
-
-  const handleDownloadCV = () => {
-    // Generate a clean text / PDF printable resume view or download trigger
-    showToast('Preparing M Abdullah Azam CV download...');
-    const cvContent = `
-===================================================
-M ABDULLAH AZAM - CURRICULUM VITAE
-Web Developer | Video Creator | Digital Creator
-===================================================
-Email: ${siteInfo.email}
-Phone: ${siteInfo.phone}
-WhatsApp: ${siteInfo.whatsapp}
-
-PROFESSIONAL SUMMARY
-${siteInfo.whoIAm}
-
-CORE SKILLS
-- Frontend: React, Tailwind CSS, TypeScript, Web Development
-- Design & UX: Responsive Web Design, UI/UX Wireframing, ATS CV/Resume Design
-- Digital Media: Video Creation, Motion Editing, Promo Media
-- Intelligent Tools: AI Integrations, Workflow Automation
-
-SERVICES
-- Web Development & Responsive Web Applications
-- Business & Corporate Websites
-- Modern Portfolio Websites
-- Video Creation & Post-Production
-- Executive CV / Resume Creation
-- AI-Powered Web Platforms
-
-EXPERIENCE & DELIVERIES
-- 25+ Websites Created
-- 25+ Completed Projects
-- 23+ Satisfied Clients
-- 2+ Years of Active Hands-on Engineering
-===================================================
-    `.trim();
-
-    const blob = new Blob([cvContent], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `M_Abdullah_Azam_CV.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast('CV downloaded successfully!');
   };
 
   return (
@@ -225,17 +175,8 @@ EXPERIENCE & DELIVERIES
             </div>
           </div>
 
-          {/* Buttons: Download CV & Hire Me */}
+          {/* Action Button: Hire Me */}
           <div className="flex flex-wrap items-center gap-4 pt-4">
-            <button
-              id="download-cv-btn"
-              onClick={handleDownloadCV}
-              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg shadow-blue-600/30 hover:shadow-blue-500/50 flex items-center gap-2 transition-all cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download CV / Resume</span>
-            </button>
-
             <button
               id="about-hire-me-btn"
               onClick={openHireMe}

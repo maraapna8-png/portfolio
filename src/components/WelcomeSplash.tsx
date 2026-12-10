@@ -9,24 +9,35 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({ onEnter }) => {
   const [isEntering, setIsEntering] = useState(false);
 
   useEffect(() => {
-    // Show the logo presentation for ~2.5 seconds, then smoothly reveal the website
+    // Brief brand presentation (~0.9s), then smoothly reveal the website
     const timer = setTimeout(() => {
       setIsEntering(true);
       setTimeout(() => {
         onEnter();
-      }, 550);
-    }, 2400);
+      }, 450);
+    }, 900);
 
     return () => clearTimeout(timer);
   }, [onEnter]);
+
+  const handleDismiss = () => {
+    if (isEntering) return;
+    setIsEntering(true);
+    setTimeout(() => {
+      onEnter();
+    }, 250);
+  };
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.08, filter: 'blur(12px)' }}
-      transition={{ duration: 0.55, ease: 'easeInOut' }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040711] text-white overflow-hidden select-none pointer-events-auto"
+      exit={{ opacity: 0, scale: 1.06, filter: 'blur(10px)' }}
+      transition={{ duration: 0.45, ease: 'easeInOut' }}
+      onClick={handleDismiss}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#040711] text-white overflow-hidden select-none cursor-pointer ${
+        isEntering ? 'pointer-events-none' : 'pointer-events-auto'
+      }`}
     >
       {/* Background Animated Tech Grid & Ambient Nebula Glow */}
       <div className="absolute inset-0 tech-grid-bg opacity-30 pointer-events-none" />

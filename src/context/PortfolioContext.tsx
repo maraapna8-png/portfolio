@@ -526,13 +526,84 @@ const readLocalTimeline = (): TimelineItem[] => {
   return initialTimeline;
 };
 
-export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [activePage, setActivePageState] = useState<PageTab>('home');
+const VALID_PAGES: PageTab[] = ['home', 'about', 'projects', 'gallery', 'history', 'contact', 'admin'];
 
-  const setActivePage = (page: PageTab) => {
+const resolvePageFromUrl = (): PageTab => {
+  if (typeof window === 'undefined') return 'home';
+  const hashClean = window.location.hash.replace(/^#\/?/, '').toLowerCase() as PageTab;
+  if (VALID_PAGES.includes(hashClean)) return hashClean;
+  const pathClean = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase() as PageTab;
+  if (VALID_PAGES.includes(pathClean)) return pathClean;
+  return 'home';
+};
+
+const shouldShowInitialSplash = (): boolean => {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isAutomatedOrCrawler =
+    navigator.webdriver === true ||
+    /bot|crawler|spider|googlebot|bingbot|yandex|slurp|duckduckbot|baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora|pinterest|slackbot|whatsapp|applebot|headlesschrome|lighthouse|pagespeed|chrome-lighthouse|inspectiontool/i.test(
+      ua
+    );
+  if (isAutomatedOrCrawler) return false;
+  try {
+    if (sessionStorage.getItem('portfolio_splash_seen') === '1') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+};
+
+const PAGE_TITLES: Record<PageTab, string> = {
+  home: 'Website Developer in Pakistan | M Abdullah Azam',
+  about: 'About M Abdullah Azam | Web Developer & Digital Creator',
+  projects: 'Projects | M Abdullah Azam - Web Developer',
+  gallery: 'Gallery & Media | M Abdullah Azam',
+  history: 'Career History & Milestones | M Abdullah Azam',
+  contact: 'Contact M Abdullah Azam | Hire a Web Developer',
+  admin: 'Admin Dashboard | M Abdullah Azam',
+};
+
+export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [activePage, setActivePageState] = useState<PageTab>(resolvePageFromUrl);
+
+  const setActivePage = useCallback((page: PageTab) => {
     setActivePageState(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    if (typeof window !== 'undefined') {
+      const targetPath = page === 'home' ? '/' : `/${page}`;
+      if (window.location.pathname !== targetPath || window.location.hash) {
+        try {
+          window.history.pushState({ page }, '', targetPath);
+        } catch {
+          // ignore history restrictions
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActivePageState(resolvePageFromUrl());
+    };
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handlePopState);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[activePage] || PAGE_TITLES.home;
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical) {
+      canonical.href =
+        activePage === 'home'
+          ? 'https://abdullahdev-com.netlify.app/'
+          : `https://abdullahdev-com.netlify.app/${activePage}`;
+    }
+  }, [activePage]);
 
   // Core portfolio states
   const [siteInfo, setSiteInfo] = useState<SiteInfo>(readLocalSiteInfo);
@@ -598,8 +669,19 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [selectedGalleryIndex, setSelectedGalleryIndex] = useState<number | null>(null);
   const [isHireMeOpen, setIsHireMeOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [showSplash, setShowSplashState] = useState<boolean>(shouldShowInitialSplash);
   const [firestoreAsyncError, setFirestoreAsyncError] = useState<Error | null>(null);
+
+  const setShowSplash = useCallback((show: boolean) => {
+    setShowSplashState(show);
+    if (!show) {
+      try {
+        sessionStorage.setItem('portfolio_splash_seen', '1');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
 
   if (firestoreAsyncError) {
     throw firestoreAsyncError;
@@ -700,11 +782,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.GET, 'siteConfig/main');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (siteConfig/main):', error.message);
       }
     );
 
@@ -723,11 +801,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, 'projects');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (projects):', error.message);
       }
     );
 
@@ -746,11 +820,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, 'gallery');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (gallery):', error.message);
       }
     );
 
@@ -769,11 +839,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, 'services');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (services):', error.message);
       }
     );
 
@@ -792,11 +858,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, 'skills');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (skills):', error.message);
       }
     );
 
@@ -815,11 +877,7 @@ export const PortfolioProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, 'timeline');
-        } catch (err) {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
-        }
+        console.warn('Firestore public read fallback (timeline):', error.message);
       }
     );
 
